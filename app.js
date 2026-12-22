@@ -11,7 +11,8 @@ const firebaseConfig = {
     measurementId: "G-PV7PNYLMB4"
 };
 
-const SITE_ID = "test-plumbing";
+const SITE_ID = "Test-salon";
+const CACHE_KEY = `siteData_${SITE_ID}`;
 
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
@@ -19,7 +20,7 @@ const db = getFirestore(app);
 /* ============================================================================
  * TEMPLATE DEFAULTS (SWAP THIS SINGLE OBJECT FOR FUTURE CLIENT TEMPLATES)
  * All fallback copy, theme settings, and royalty-free stock photos live here.
- * Any non-empty field saved in Firestore (sites/{SITE_ID}/content/data) overrides these.
+ * Any non-empty field saved in Firestore (sites/{SITE_ID}) overrides these.
  * ============================================================================ */
 const DEFAULTS = {
     theme: {
@@ -320,14 +321,24 @@ function getContrastOnColor(hex) {
     return luminance > 0.68 ? "#09111E" : "#FFFFFF";
 }
 
-function applyTheme(themeRaw, brandingRaw) {
+function applyTheme(themeRaw, brandingRaw, rootRemote) {
     const d = DEFAULTS.theme;
     const t = themeRaw || {};
     const b = brandingRaw || {};
+    const r = rootRemote || {};
 
-    const accent = pickThemeColor(t.accentColor, b.colorPrimary, "#2563EB", d.accentColor);
-    const accentHover = pickThemeColor(t.accentHover, b.colorAccent, "#38BDF8", d.accentHover);
-    const bgMain = pickThemeColor(t.bgColor, b.colorBg, "#0F172A", d.bgColor);
+    const primaryVal = cleanStr(t.primaryColor, "") || cleanStr(r.primaryColor, "");
+    const accentVal = cleanStr(t.accentColor, "") || cleanStr(r.accentColor, "");
+    const bgVal = cleanStr(t.bgColor, "") || cleanStr(r.bgColor, "");
+
+    const accent = pickThemeColor(primaryVal || accentVal, b.colorPrimary, "#2563EB", d.accentColor);
+    const accentHover = pickThemeColor(
+        cleanStr(t.accentHover, "") || (accentVal && accentVal.toUpperCase() !== accent.toUpperCase() ? accentVal : ""),
+        b.colorAccent,
+        "#38BDF8",
+        d.accentHover
+    );
+    const bgMain = pickThemeColor(bgVal, b.colorBg, "#0F172A", d.bgColor);
     const bgCard = cleanStr(t.cardColor, d.cardColor);
     const textMain = cleanStr(t.textColor, d.textColor);
     const textMuted = cleanStr(t.mutedColor, d.mutedColor);
@@ -520,7 +531,7 @@ function applyBranding(branding, seo) {
     }
 }
 
-function applyHeroAndToggles(hero, branding) {
+function applyHeroAndToggles(hero, branding, features) {
     const taglineEl = document.getElementById("hero-tagline");
     const whiteEl = document.getElementById("hero-title-white");
     const accentEl = document.getElementById("hero-title-accent");
@@ -561,13 +572,14 @@ function applyHeroAndToggles(hero, branding) {
         heroEl.style.setProperty("--hero-overlay-alpha", (safeOp / 100).toFixed(2));
     }
 
-    // Section toggles
+    // Section & features toggles
     const s = hero.sections || {};
+    const f = features || {};
     const toggles = {
-        promo: s.promoSlider !== false,
+        promo: s.promoSlider !== false && f.rotatingPromo !== false,
         services: s.services !== false,
-        gallery: s.featuredProjects !== false,
-        reviews: s.reviews !== false,
+        gallery: s.featuredProjects !== false && f.photoGallery !== false,
+        reviews: s.reviews !== false && f.reviewsSection !== false,
         faqs: s.faqLink !== false && s.faqs !== false
     };
 
@@ -1089,61 +1101,104 @@ async function fetchRemoteSiteContent() {
     return null;
 }
 
-async function init() {
-    initDrawer();
-
-    let data = structuredClone(DEFAULTS);
-
-    try {
-        const remote = await fetchRemoteSiteContent();
-        if (remote) {
-            const contactFields = remote.contact && typeof remote.contact === "object" ? remote.contact : {};
-            const brandingMerged = mergeNonEmpty(DEFAULTS.branding, {
-                ...(remote.branding || {}),
-                ...contactFields
-            });
-
-            if (Array.isArray(remote.areas) && remote.areas.length > 0) {
-                brandingMerged.serviceAreas = remote.areas.map((a) => String(a).trim()).filter(Boolean).join(", ");
-            } else if (typeof remote.areas === "string" && remote.areas.trim()) {
-                brandingMerged.serviceAreas = remote.areas.trim();
-            }
-
-            const galleryItems = Array.isArray(remote.gallery) && remote.gallery.length > 0
-                ? remote.gallery
-                : (Array.isArray(remote.projects) ? remote.projects : []);
-
-            data = {
-                theme: mergeNonEmpty(DEFAULTS.theme, remote.theme),
-                branding: brandingMerged,
-                hero: {
-                    ...mergeNonEmpty(DEFAULTS.hero, remote.hero),
-                    sections: {
-                        ...DEFAULTS.hero.sections,
-                        ...((remote.hero && remote.hero.sections) || {})
-                    }
-                },
-                seo: remote.seo || {},
-                promoSlides: Array.isArray(remote.promoSlides) ? remote.promoSlides : [],
-                services: Array.isArray(remote.services) ? remote.services : [],
-                gallery: galleryItems,
-                reviews: Array.isArray(remote.reviews) ? remote.reviews : [],
-                faqs: Array.isArray(remote.faqs) ? remote.faqs : []
-            };
-        }
-    } catch (err) {
-        console.warn("Could not load Firestore site content; using DEFAULTS.", err);
+function buildSiteData(remote) {
+    if (!remote || typeof remote !== "object") {
+        return structuredClone(DEFAULTS);
     }
 
-    applyTheme(data.theme, data.branding);
+    const contactFields = remote.contact && typeof remote.contact === "object" ? remote.contact : {};
+    const brandingMerged = mergeNonEmpty(DEFAULTS.branding, {
+        ...(remote.branding || {}),
+        ...contactFields
+    });
+
+    if (Array.isArray(remote.areas) && remote.areas.length > 0) {
+        brandingMerged.serviceAreas = remote.areas.map((a) => String(a).trim()).filter(Boolean).join(", ");
+    } else if (typeof remote.areas === "string" && remote.areas.trim()) {
+        brandingMerged.serviceAreas = remote.areas.trim();
+    }
+
+    const galleryItems = Array.isArray(remote.gallery) && remote.gallery.length > 0
+        ? remote.gallery
+        : (Array.isArray(remote.projects) ? remote.projects : []);
+
+    return {
+        theme: mergeNonEmpty(DEFAULTS.theme, remote.theme),
+        branding: brandingMerged,
+        hero: {
+            ...mergeNonEmpty(DEFAULTS.hero, remote.hero),
+            sections: {
+                ...DEFAULTS.hero.sections,
+                ...((remote.hero && remote.hero.sections) || {})
+            }
+        },
+        features: remote.features && typeof remote.features === "object" ? remote.features : {},
+        seo: remote.seo || {},
+        promoSlides: Array.isArray(remote.promoSlides) ? remote.promoSlides : [],
+        services: Array.isArray(remote.services) ? remote.services : [],
+        gallery: galleryItems,
+        reviews: Array.isArray(remote.reviews) ? remote.reviews : [],
+        faqs: Array.isArray(remote.faqs) ? remote.faqs : [],
+        _rawRoot: remote
+    };
+}
+
+function applySiteData(data) {
+    applyTheme(data.theme, data.branding, data._rawRoot);
     applyBranding(data.branding, data.seo);
-    const toggles = applyHeroAndToggles(data.hero, data.branding);
+    const toggles = applyHeroAndToggles(data.hero, data.branding, data.features);
 
     renderPromoCarousel(data.promoSlides, toggles.promo);
     renderServices(data.services);
     renderGallery(data.gallery);
     renderReviews(data.reviews);
     renderFaqs(data.faqs);
+}
+
+function readCachedSiteJson() {
+    try {
+        const raw = localStorage.getItem(CACHE_KEY);
+        if (!raw) return null;
+        return { raw, parsed: JSON.parse(raw) };
+    } catch {
+        return null;
+    }
+}
+
+function writeCachedSiteJson(remote) {
+    try {
+        const raw = JSON.stringify(remote);
+        localStorage.setItem(CACHE_KEY, raw);
+        return raw;
+    } catch {
+        return null;
+    }
+}
+
+async function init() {
+    initDrawer();
+
+    const cached = readCachedSiteJson();
+    if (cached && cached.parsed) {
+        applySiteData(buildSiteData(cached.parsed));
+    }
+
+    try {
+        const remote = await fetchRemoteSiteContent();
+        if (remote) {
+            const freshRaw = writeCachedSiteJson(remote);
+            if (!cached || freshRaw !== cached.raw) {
+                applySiteData(buildSiteData(remote));
+            }
+            return;
+        }
+    } catch (err) {
+        console.warn("Could not load Firestore site content; using cached/DEFAULTS.", err);
+    }
+
+    if (!cached || !cached.parsed) {
+        applySiteData(buildSiteData(null));
+    }
 }
 
 init();

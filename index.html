@@ -11,6 +11,24 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link id="dynamic-google-fonts" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap">
+    <script>
+        try {
+            var c = localStorage.getItem("siteData_Test-salon");
+            if (c) {
+                var d = JSON.parse(c), t = (d && d.theme) || {}, b = (d && d.branding) || {}, r = document.documentElement;
+                var p = t.primaryColor || t.accentColor || b.colorPrimary || d.primaryColor;
+                var a = t.accentHover || (t.accentColor && t.accentColor !== p ? t.accentColor : "") || b.colorAccent || d.accentColor;
+                var bg = t.bgColor || b.colorBg || d.bgColor;
+                if (p) { r.style.setProperty("--primary", p); r.style.setProperty("--accent", p); }
+                if (a) r.style.setProperty("--accent-hover", a);
+                if (bg) r.style.setProperty("--bg-main", bg);
+                if (t.cardColor) r.style.setProperty("--bg-card", t.cardColor);
+                if (t.textColor) r.style.setProperty("--text-main", t.textColor);
+                if (t.mutedColor) r.style.setProperty("--text-muted", t.mutedColor);
+                if (t.buttonRadius) r.style.setProperty("--btn-radius", t.buttonRadius);
+            }
+        } catch (e) {}
+    </script>
     <link rel="stylesheet" href="./styles.css">
 </head>
 <body class="btn-solid">
