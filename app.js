@@ -11,7 +11,7 @@ const firebaseConfig = {
     measurementId: "G-PV7PNYLMB4"
 };
 
-const SITE_ID = "Test-salon";
+const SITE_ID = "test-salon";
 const CACHE_KEY = `siteData_${SITE_ID}`;
 
 const app = initializeApp(firebaseConfig);
