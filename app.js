@@ -24,6 +24,7 @@ const db = getFirestore(app);
  * ============================================================================ */
 const DEFAULTS = {
     theme: {
+        primaryColor: "#2563EB",
         accentColor: "#2563EB",
         accentHover: "#3B82F6",
         bgColor: "#0F172A",
@@ -305,12 +306,15 @@ function loadGoogleFonts(headingFont, bodyFont) {
     }
 }
 
-function pickThemeColor(themeVal, brandingVal, adminDefault, fallbackVal) {
-    const t = cleanStr(themeVal, "");
-    const b = cleanStr(brandingVal, "");
-    if (t && t.toUpperCase() !== adminDefault.toUpperCase()) return t;
-    if (b && b.toUpperCase() !== adminDefault.toUpperCase()) return b;
-    return t || b || fallbackVal;
+function setThemeColorMeta(color) {
+    if (!color) return;
+    let meta = document.querySelector('meta[name="theme-color"]');
+    if (!meta) {
+        meta = document.createElement("meta");
+        meta.name = "theme-color";
+        document.head.appendChild(meta);
+    }
+    meta.setAttribute("content", color);
 }
 
 function getContrastOnColor(hex) {
@@ -327,18 +331,20 @@ function applyTheme(themeRaw, brandingRaw, rootRemote) {
     const b = brandingRaw || {};
     const r = rootRemote || {};
 
-    const primaryVal = cleanStr(t.primaryColor, "") || cleanStr(r.primaryColor, "");
-    const accentVal = cleanStr(t.accentColor, "") || cleanStr(r.accentColor, "");
-    const bgVal = cleanStr(t.bgColor, "") || cleanStr(r.bgColor, "");
+    const remotePrimary = cleanStr(t.primaryColor, "")
+        || cleanStr(b.colorPrimary, "")
+        || cleanStr(r.primaryColor, "")
+        || cleanStr(t.accentColor, "")
+        || cleanStr(r.accentColor, "");
+    const primary = remotePrimary || d.primaryColor;
 
-    const accent = pickThemeColor(primaryVal || accentVal, b.colorPrimary, "#2563EB", d.accentColor);
-    const accentHover = pickThemeColor(
-        cleanStr(t.accentHover, "") || (accentVal && accentVal.toUpperCase() !== accent.toUpperCase() ? accentVal : ""),
-        b.colorAccent,
-        "#38BDF8",
-        d.accentHover
-    );
-    const bgMain = pickThemeColor(bgVal, b.colorBg, "#0F172A", d.bgColor);
+    const remoteHover = cleanStr(t.accentHover, "")
+        || (t.accentColor && t.accentColor.toUpperCase() !== primary.toUpperCase() ? cleanStr(t.accentColor, "") : "")
+        || cleanStr(b.colorAccent, "")
+        || (r.accentColor && r.accentColor.toUpperCase() !== primary.toUpperCase() ? cleanStr(r.accentColor, "") : "");
+    const accentHover = remoteHover || (remotePrimary ? primary : d.accentHover);
+
+    const bgMain = cleanStr(t.bgColor, "") || cleanStr(b.colorBg, "") || cleanStr(r.bgColor, "") || d.bgColor;
     const bgCard = cleanStr(t.cardColor, d.cardColor);
     const textMain = cleanStr(t.textColor, d.textColor);
     const textMuted = cleanStr(t.mutedColor, d.mutedColor);
@@ -348,10 +354,10 @@ function applyTheme(themeRaw, brandingRaw, rootRemote) {
     const buttonStyle = cleanStr(t.buttonStyle, d.buttonStyle);
 
     const root = document.documentElement;
-    root.style.setProperty("--primary", accent);
-    root.style.setProperty("--accent", accent);
+    root.style.setProperty("--primary", primary);
+    root.style.setProperty("--accent", primary);
     root.style.setProperty("--accent-hover", accentHover);
-    root.style.setProperty("--on-accent", getContrastOnColor(accent));
+    root.style.setProperty("--on-accent", getContrastOnColor(primary));
     root.style.setProperty("--bg-main", bgMain);
     root.style.setProperty("--bg-card", bgCard);
     root.style.setProperty("--text-main", textMain);
@@ -360,7 +366,7 @@ function applyTheme(themeRaw, brandingRaw, rootRemote) {
     root.style.setProperty("--font-body", `'${bodyFont}', system-ui, -apple-system, sans-serif`);
     root.style.setProperty("--btn-radius", buttonRadius);
 
-    const aRgb = hexToRgb(accent);
+    const aRgb = hexToRgb(primary);
     const hRgb = hexToRgb(accentHover);
     const bgRgb = hexToRgb(bgMain);
     if (aRgb) {
@@ -370,6 +376,7 @@ function applyTheme(themeRaw, brandingRaw, rootRemote) {
     if (hRgb) root.style.setProperty("--accent-hover-rgb", hRgb);
     if (bgRgb) root.style.setProperty("--bg-main-rgb", bgRgb);
 
+    setThemeColorMeta(primary);
     loadGoogleFonts(headingFont, bodyFont);
 
     document.body.classList.toggle("btn-outline", buttonStyle === "outline");
@@ -531,7 +538,7 @@ function applyBranding(branding, seo) {
     }
 }
 
-function applyHeroAndToggles(hero, branding, features) {
+function applyHeroAndToggles(hero, branding, features, monetization) {
     const taglineEl = document.getElementById("hero-tagline");
     const whiteEl = document.getElementById("hero-title-white");
     const accentEl = document.getElementById("hero-title-accent");
@@ -572,28 +579,46 @@ function applyHeroAndToggles(hero, branding, features) {
         heroEl.style.setProperty("--hero-overlay-alpha", (safeOp / 100).toFixed(2));
     }
 
-    // Section & features toggles
+    // Section, features, and monetization toggles
     const s = hero.sections || {};
     const f = features || {};
+    const m = monetization || {};
     const toggles = {
-        promo: s.promoSlider !== false && f.rotatingPromo !== false,
+        promo: s.promoSlider !== false && s.promo !== false && s.rotatingPromo !== false && f.rotatingPromo !== false,
         services: s.services !== false,
-        gallery: s.featuredProjects !== false && f.photoGallery !== false,
-        reviews: s.reviews !== false && f.reviewsSection !== false,
-        faqs: s.faqLink !== false && s.faqs !== false
+        gallery: s.featuredProjects !== false && s.gallery !== false && s.photoGallery !== false && f.photoGallery !== false,
+        reviews: s.reviews !== false && s.reviewsSection !== false && f.reviewsSection !== false,
+        faqs: s.faqLink !== false && s.faqs !== false,
+        booking: f.bookingButton === true && s.bookingButton !== false && s.booking !== false,
+        estimate: f.estimateForm === true && s.estimateForm !== false && s.estimate !== false,
+        giftCertificates: (f.giftCertificates === true || m.enableGiftCertificates === true)
+            && f.giftCertificates !== false
+            && m.enableGiftCertificates !== false
+            && s.giftCertificates !== false,
+        payments: (f.stripePayments === true || m.enablePayments === true)
+            && f.stripePayments !== false
+            && m.enablePayments !== false
+            && s.payments !== false
+            && s.stripePayments !== false
     };
 
     const sectionMap = {
+        promo: document.getElementById("seasonal-promo-carousel"),
         services: document.getElementById("services"),
         gallery: document.getElementById("gallery"),
         reviews: document.getElementById("reviews"),
-        faqs: document.getElementById("faqs")
+        faqs: document.getElementById("faqs"),
+        booking: document.getElementById("booking"),
+        estimate: document.getElementById("estimate"),
+        giftCertificates: document.getElementById("gift-certificates"),
+        payments: document.getElementById("payments")
     };
 
     Object.entries(sectionMap).forEach(([key, el]) => {
-        if (el) el.hidden = !toggles[key];
-        document.querySelectorAll(`[data-nav-section="${key}"]`).forEach((link) => {
-            link.hidden = !toggles[key];
+        const visible = Boolean(toggles[key]);
+        if (el) el.hidden = !visible;
+        document.querySelectorAll(`[data-nav-section="${key}"], [data-feature-section="${key}"], [data-feature-cta="${key}"]`).forEach((node) => {
+            node.hidden = !visible;
         });
     });
 
@@ -1123,7 +1148,7 @@ function buildSiteData(remote) {
         : (Array.isArray(remote.projects) ? remote.projects : []);
 
     return {
-        theme: mergeNonEmpty(DEFAULTS.theme, remote.theme),
+        theme: remote.theme && typeof remote.theme === "object" ? remote.theme : {},
         branding: brandingMerged,
         hero: {
             ...mergeNonEmpty(DEFAULTS.hero, remote.hero),
@@ -1133,6 +1158,7 @@ function buildSiteData(remote) {
             }
         },
         features: remote.features && typeof remote.features === "object" ? remote.features : {},
+        monetization: remote.monetization && typeof remote.monetization === "object" ? remote.monetization : {},
         seo: remote.seo || {},
         promoSlides: Array.isArray(remote.promoSlides) ? remote.promoSlides : [],
         services: Array.isArray(remote.services) ? remote.services : [],
@@ -1146,7 +1172,7 @@ function buildSiteData(remote) {
 function applySiteData(data) {
     applyTheme(data.theme, data.branding, data._rawRoot);
     applyBranding(data.branding, data.seo);
-    const toggles = applyHeroAndToggles(data.hero, data.branding, data.features);
+    const toggles = applyHeroAndToggles(data.hero, data.branding, data.features, data.monetization);
 
     renderPromoCarousel(data.promoSlides, toggles.promo);
     renderServices(data.services);

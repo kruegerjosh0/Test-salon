@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="">
     <title>Service Areas | Test Plumbing</title>
     <meta name="description" content="Communities and service areas covered by Test Plumbing for residential and commercial plumbing.">
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='2' y='2' width='60' height='60' rx='14' fill='%230f172a' stroke='%232563eb' stroke-width='4'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='system-ui,sans-serif' font-size='24' font-weight='900' fill='%2338bdf8'%3ETP%3C/text%3E%3C/svg%3E">
@@ -14,10 +15,15 @@
             var c = localStorage.getItem("siteData_test-salon");
             if (c) {
                 var d = JSON.parse(c), t = (d && d.theme) || {}, b = (d && d.branding) || {}, r = document.documentElement;
-                var p = t.primaryColor || t.accentColor || b.colorPrimary || d.primaryColor;
+                var p = t.primaryColor || b.colorPrimary || d.primaryColor || t.accentColor;
                 var a = t.accentHover || (t.accentColor && t.accentColor !== p ? t.accentColor : "") || b.colorAccent || d.accentColor;
                 var bg = t.bgColor || b.colorBg || d.bgColor;
-                if (p) { r.style.setProperty("--primary", p); r.style.setProperty("--accent", p); }
+                if (p) {
+                    r.style.setProperty("--primary", p);
+                    r.style.setProperty("--accent", p);
+                    var m = document.querySelector('meta[name="theme-color"]');
+                    if (m) m.setAttribute("content", p);
+                }
                 if (a) r.style.setProperty("--accent-hover", a);
                 if (bg) r.style.setProperty("--bg-main", bg);
                 if (t.cardColor) r.style.setProperty("--bg-card", t.cardColor);
@@ -75,6 +81,10 @@
                 <a href="../projects/" data-nav-section="gallery">Projects</a>
                 <a href="../areas/" class="is-active">Service Areas</a>
                 <a href="../faq/" data-nav-section="faqs">FAQs</a>
+                <a href="../#estimate" data-nav-section="estimate" hidden>Estimate</a>
+                <a href="../#gift-certificates" data-nav-section="giftCertificates" hidden>Gift Certificates</a>
+                <a href="../#payments" data-nav-section="payments" hidden>Pay Online</a>
+                <a href="../#booking" class="nav-pill-cta" data-nav-section="booking" hidden>Book Now</a>
                 <a href="#contact" class="nav-pill-cta">Call for Quote</a>
             </div>
         </nav>
@@ -93,6 +103,10 @@
             <a href="../projects/" data-nav-section="gallery">Projects <span>&rarr;</span></a>
             <a href="../areas/" class="is-active">Service Areas <span>&rarr;</span></a>
             <a href="../faq/" data-nav-section="faqs">FAQs <span>&rarr;</span></a>
+            <a href="../#estimate" data-nav-section="estimate" hidden>Estimate <span>&rarr;</span></a>
+            <a href="../#gift-certificates" data-nav-section="giftCertificates" hidden>Gift Certificates <span>&rarr;</span></a>
+            <a href="../#payments" data-nav-section="payments" hidden>Pay Online <span>&rarr;</span></a>
+            <a href="../#booking" class="drawer-cta" data-nav-section="booking" hidden>Book Now <span>&rarr;</span></a>
             <a href="tel:5550192834" class="drawer-cta" id="drawer-cta-link">Call Now <span>&rarr;</span></a>
         </div>
     </aside>
